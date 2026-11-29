@@ -71,7 +71,7 @@ section_order:
 # All values here can be overridden via CLI flags.
 # Priority: CLI > export_defaults > built-in defaults
 # Uncomment and set values as needed.
-export_defaults:
+export_defaults: {}
 # output_file: my-book          # Base name for output files (default: from pyproject.toml name)
 # lang: en                      # Language code (default: from metadata.yaml)
 # book_type: ebook              # ebook, paperback, hardcover, audiobook (default: ebook)
