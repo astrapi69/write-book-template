@@ -8,7 +8,9 @@ description = "Template project for writing and publishing books using markdown 
 readme = "README.md"
 requires-python = ">=3.11,<4.0"
 dependencies = [
-    "manuscripta>=0.1.0,<1",
+    # 0.12.0 brings manuscripta-print-pdf and manuscripta-check-margins, which
+    # make paperback-pdf and make paperback-margins call; [print] adds WeasyPrint.
+    "manuscripta[print]>=0.12.0,<1",
     "manuscript-tools>=0.6.0,<1",
 ]
 
@@ -36,3 +38,9 @@ fix_inplace = false
 
 [tool.codespell]
 ignore-words-list = "prozess"
+
+[dependency-groups]
+dev = [
+    "pre-commit (>=4.7.0,<5.0.0)",
+    "codespell (>=2.4.3,<3.0.0)"
+]

@@ -1,0 +1,179 @@
+name: Export
+
+# Builds the book and validates every EPUB it produces with EPUBCheck.
+# The target paperback-pdf sets the e-book on 6 x 9 in pages
+# (manuscripta-print-pdf, config/print.css), reports page size, page count
+# and fonts, checks that nothing runs into the paper edge, and renders the
+# paperback cover for that page count when assets/covers/cover.png exists;
+# with the repository variable HARDCOVER_SIZE (WIDTHxHEIGHT as KDP names it)
+# it also builds the hardcover files.
+#
+# Started by hand (workflow_dispatch), or by pushing a branch named
+# export/<anything>: GitHub starts a workflow by hand only when its file is
+# on the default branch. A branch under export/ exists for its run alone and
+# is deleted afterwards. It is no check on pull requests and blocks nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "What to build"
+        type: choice
+        options:
+          - ebook
+          - paperback
+          - paperback-pdf
+          - docx
+        default: ebook
+  push:
+    branches:
+      - "export/**"
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    name: export ${{ inputs.target || (startsWith(github.ref_name, 'export/paperback') && 'paperback-pdf') || 'ebook' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # A push to export/paperback... builds the print PDF, any other export/ branch the e-book.
+      TARGET: ${{ inputs.target || (startsWith(github.ref_name, 'export/paperback') && 'paperback-pdf') || 'ebook' }}
+      PANDOC_VERSION: "3.7.0.2"
+      EPUBCHECK_VERSION: "5.4.0"
+      HARDCOVER_SIZE: ${{ vars.HARDCOVER_SIZE }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Pandoc
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "${RUNNER_TEMP}/pandoc.deb" \
+            "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-amd64.deb"
+          sha256sum "${RUNNER_TEMP}/pandoc.deb"
+          sudo dpkg -i "${RUNNER_TEMP}/pandoc.deb"
+          pandoc --version | head -1
+
+      - name: Install EPUBCheck
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "${RUNNER_TEMP}/epubcheck.zip" \
+            "https://github.com/w3c/epubcheck/releases/download/v${EPUBCHECK_VERSION}/epubcheck-${EPUBCHECK_VERSION}.zip"
+          sha256sum "${RUNNER_TEMP}/epubcheck.zip"
+          sudo mkdir -p /opt/epubcheck
+          sudo unzip -q "${RUNNER_TEMP}/epubcheck.zip" -d /opt/epubcheck
+          jar="$(find /opt/epubcheck -name epubcheck.jar | head -n 1)"
+          test -n "${jar}"
+          printf '#!/bin/sh\nexec java -jar "%s" "$@"\n' "${jar}" | sudo tee /usr/local/bin/epubcheck > /dev/null
+          sudo chmod +x /usr/local/bin/epubcheck
+          java -version
+          epubcheck --version
+
+      - name: Install the system packages for the print PDF
+        if: env.TARGET == 'paperback-pdf'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          # Libraries WeasyPrint needs on Ubuntu (WeasyPrint docs, first steps),
+          # the DejaVu fonts, Inter for the cover, and poppler for page counts,
+          # reports and the margin check. The same list stands in README.md
+          # under "Print for KDP".
+          sudo apt-get install -y -qq --no-install-recommends \
+            libpango-1.0-0 libharfbuzz0b libpangoft2-1.0-0 libharfbuzz-subset0 \
+            fonts-dejavu fonts-inter poppler-utils
+
+      - name: Install the export tools
+        run: |
+          set -euo pipefail
+          pipx install poetry
+          poetry install --no-interaction
+          poetry run python -c 'import importlib.metadata as m; [print(p, m.version(p)) for p in ("manuscripta", "manuscript-tools")]'
+
+      - name: Export
+        run: |
+          set -uo pipefail
+          git rev-parse HEAD | tee export-commit.txt
+          # Every target of this workflow is a target of the Makefile, run as
+          # it runs on a desktop.
+          make "${TARGET}" 2>&1 | tee export.log
+          code=${PIPESTATUS[0]}
+          echo "exit code of the export: ${code}" | tee -a export.log
+          exit "${code}"
+
+      - name: Report the print PDF
+        if: always() && env.TARGET == 'paperback-pdf'
+        run: |
+          set -uo pipefail
+          status=0
+          count=0
+          while IFS= read -r -d '' pdf; do
+            count=$((count + 1))
+            echo "== ${pdf}" | tee -a pdf-report.log
+            pdfinfo "${pdf}" 2>&1 | grep -E "Pages|Page size|PDF version" | tee -a pdf-report.log
+            pdffonts "${pdf}" 2>&1 | tee -a pdf-report.log
+          done < <(find output -name "*.pdf" -print0 2>/dev/null)
+          echo "PDF files found: ${count}" | tee -a pdf-report.log
+          if [ "${count}" -eq 0 ]; then status=1; fi
+          exit "${status}"
+
+      - name: Check that nothing runs into the paper edge
+        if: env.TARGET == 'paperback-pdf'
+        run: |
+          set -euo pipefail
+          make paperback-margins | tee -a pdf-report.log
+
+      # kdp-hardcover exports anew, and the export empties output/: the
+      # hardcover comes first, the paperback cover after it.
+      - name: Build the hardcover files at the size KDP named
+        if: env.TARGET == 'paperback-pdf' && env.HARDCOVER_SIZE != '' && hashFiles('assets/covers/cover.png') != ''
+        run: |
+          set -euo pipefail
+          make kdp-hardcover | tee -a pdf-report.log
+          pdfinfo output/*_hardcover.pdf | grep -E "Pages|Page size" | tee -a pdf-report.log
+          pdfinfo output/cover-hardcover.pdf | grep -E "Pages|Page size" | tee -a pdf-report.log
+
+      - name: Render the paperback cover for the page count of the interior
+        if: env.TARGET == 'paperback-pdf' && hashFiles('assets/covers/cover.png') != ''
+        run: |
+          set -euo pipefail
+          make paperback-cover | tee -a pdf-report.log
+          pdfinfo output/cover-paperback.pdf | grep -E "Pages|Page size" | tee -a pdf-report.log
+
+      - name: Validate every EPUB
+        if: always()
+        run: |
+          set -uo pipefail
+          status=0
+          count=0
+          while IFS= read -r -d '' epub; do
+            count=$((count + 1))
+            echo "== ${epub}" | tee -a epubcheck.log
+            ls -l "${epub}" | tee -a epubcheck.log
+            epubcheck "${epub}" 2>&1 | tee -a epubcheck.log
+            code=${PIPESTATUS[0]}
+            echo "exit code of epubcheck: ${code}" | tee -a epubcheck.log
+            if [ "${code}" -ne 0 ]; then status=1; fi
+          done < <(find output -name "*.epub" -print0 2>/dev/null)
+          echo "EPUB files validated: ${count}" | tee -a epubcheck.log
+          if [ "${TARGET}" != "docx" ] && [ "${count}" -eq 0 ]; then status=1; fi
+          exit "${status}"
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: export-${{ env.TARGET }}
+          path: |
+            output
+            export.log
+            export-commit.txt
+            epubcheck.log
+            pdf-report.log
+          if-no-files-found: warn
