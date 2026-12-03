@@ -112,6 +112,63 @@ hardcover: ## Export print version (hardcover)
 hardcover-copy: ## Export hardcover and copy EPUB to ~/Downloads (or EPUB_DEST)
 	@$(POETRY) run export-print-version-hardcover-safe --copy-epub-to $(or $(EPUB_DEST),~/Downloads) $(ARGS)
 
+# ----------------------------------------------------------------------
+# Print for KDP: the e-book on paper, and the covers
+# ----------------------------------------------------------------------
+# The interior is the EPUB set on 6 x 9 in pages by manuscripta-print-pdf
+# (manuscripta's print stylesheet, then config/print.css). It needs the extra
+# manuscripta[print] (make install) and, on the system, Pango, poppler-utils
+# and the fonts DejaVu and Inter; see "Print for KDP" in README.md.
+
+.PHONY: paperback-pdf paperback-margins ebook-cover paperback-cover \
+        hardcover-cover kdp-paperback kdp-hardcover
+
+# Python for the cover script: the project environment (Pillow, PyYAML)
+COVER_PYTHON ?= $(POETRY) run python
+COVER_BACKGROUND ?= assets/covers/cover.png
+
+paperback-pdf: ebook ## Print interior as PDF for KDP: the e-book on 6 x 9 in pages
+	@epub="$$(ls output/*_ebook.epub 2>/dev/null | head -n 1)"; \
+	if [ -z "$$epub" ]; then echo "no EPUB in output/: 'make ebook' failed" >&2; exit 1; fi; \
+	$(POETRY) run manuscripta-print-pdf "$$epub"
+
+paperback-margins: ## Check that nothing in the print PDF runs into the paper edge
+	@pdf="$$(ls output/*_paperback.pdf 2>/dev/null | head -n 1)"; \
+	if [ -z "$$pdf" ]; then echo "no print PDF in output/: run 'make paperback-pdf' first" >&2; exit 1; fi; \
+	$(POETRY) run manuscripta-check-margins "$$pdf"
+
+ebook-cover: ## E-book cover with title (assets/covers/cover.jpg) from the background
+	@$(COVER_PYTHON) -I tools/cover/make_cover.py $(COVER_BACKGROUND) assets/covers/cover.jpg
+
+paperback-cover: ## Paperback cover (back, spine, front) for the page count of the print PDF
+	@pdf="$$(ls output/*_paperback.pdf 2>/dev/null | head -n 1)"; \
+	if [ -z "$$pdf" ]; then echo "no print PDF in output/: run 'make paperback-pdf' first" >&2; exit 1; fi; \
+	pages="$$(pdfinfo "$$pdf" | awk '/^Pages:/ {print $$2}')"; \
+	echo "$$pdf: $$pages pages"; \
+	$(COVER_PYTHON) -I tools/cover/make_cover.py --wrap "$$pages" $(COVER_BACKGROUND) output/cover-paperback.pdf
+
+kdp-paperback: paperback-pdf paperback-margins paperback-cover ## Both files for the KDP paperback upload: interior and cover
+	@echo "Upload to KDP: interior $$(ls output/*_paperback.pdf | head -n 1), cover output/cover-paperback.pdf"
+
+# The hardcover takes the same interior, which kdp-hardcover also saves under
+# the hardcover's name; only the cover differs. KDP publishes no formula for
+# its size, so it comes from KDP: WIDTHxHEIGHT in inches from the cover
+# calculator or from the upload check. It changes with the page count.
+HARDCOVER_SIZE ?=
+
+hardcover-cover: ## Hardcover cover (wrap, back, spine, front) for HARDCOVER_SIZE=WIDTHxHEIGHT as KDP names it
+	@if [ -z "$(HARDCOVER_SIZE)" ]; then \
+		echo "set HARDCOVER_SIZE=WIDTHxHEIGHT in inches as KDP names it, e.g. make kdp-hardcover HARDCOVER_SIZE=14.365x10.417" >&2; \
+		exit 1; \
+	fi
+	@$(COVER_PYTHON) -I tools/cover/make_cover.py --hardcover "$(HARDCOVER_SIZE)" $(COVER_BACKGROUND) output/cover-hardcover.pdf
+
+kdp-hardcover: paperback-pdf paperback-margins hardcover-cover ## Both files for the KDP hardcover upload: interior and cover
+	@pdf="$$(ls output/*_paperback.pdf | head -n 1)"; \
+	interior="$${pdf%_paperback.pdf}_hardcover.pdf"; \
+	cp "$$pdf" "$$interior"; \
+	echo "Upload to KDP: interior $$interior, cover output/cover-hardcover.pdf"
+
 # Single-format convenience targets
 pdf: ## Export PDF
 	@$(POETRY) run export-pdf $(ARGS)

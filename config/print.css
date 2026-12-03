@@ -1,0 +1,40 @@
+/* ========================================
+   PRINT STYLESHEET OF THE BOOK (paperback and hardcover interior)
+
+   make paperback-pdf sets the EPUB on 6 x 9 in pages with
+   manuscripta-print-pdf: the EPUB's own stylesheet (config/styles.css),
+   then manuscripta's print stylesheet (page, margins, page numbers, table
+   of contents with page numbers, URLs as footnotes), then this file.
+   Anything here overrides both; a different page size, margins or base
+   font size go here too.
+
+   The body font: an e-book can name a font the reader has (Georgia, for
+   example), a PDF for print must embed every font it uses, so the build
+   machine needs it as a file. Gelasio is metrics compatible with Georgia
+   and free to embed (SIL Open Font License, assets/fonts/gelasio/OFL.txt).
+   If config/styles.css names another body font, set its print
+   counterpart here.
+   ======================================== */
+
+@font-face { font-family: "Gelasio"; font-weight: 400; font-style: normal; src: url("../assets/fonts/gelasio/Gelasio-Regular.ttf"); }
+@font-face { font-family: "Gelasio"; font-weight: 400; font-style: italic; src: url("../assets/fonts/gelasio/Gelasio-Italic.ttf"); }
+@font-face { font-family: "Gelasio"; font-weight: 500; font-style: normal; src: url("../assets/fonts/gelasio/Gelasio-Medium.ttf"); }
+@font-face { font-family: "Gelasio"; font-weight: 500; font-style: italic; src: url("../assets/fonts/gelasio/Gelasio-MediumItalic.ttf"); }
+@font-face { font-family: "Gelasio"; font-weight: 600; font-style: normal; src: url("../assets/fonts/gelasio/Gelasio-SemiBold.ttf"); }
+@font-face { font-family: "Gelasio"; font-weight: 600; font-style: italic; src: url("../assets/fonts/gelasio/Gelasio-SemiBoldItalic.ttf"); }
+@font-face { font-family: "Gelasio"; font-weight: 700; font-style: normal; src: url("../assets/fonts/gelasio/Gelasio-Bold.ttf"); }
+@font-face { font-family: "Gelasio"; font-weight: 700; font-style: italic; src: url("../assets/fonts/gelasio/Gelasio-BoldItalic.ttf"); }
+
+body {
+    font-family: "Gelasio", Georgia, serif;
+}
+
+@page {
+    @bottom-center {
+        font-family: "Gelasio", Georgia, serif;
+    }
+}
+
+.url-note::footnote-marker {
+    font-family: "Gelasio", Georgia, serif;
+}

@@ -76,7 +76,10 @@ export_defaults: {}
 # lang: en                      # Language code (default: from metadata.yaml)
 # book_type: ebook              # ebook, paperback, hardcover, audiobook (default: ebook)
 # format: pdf,epub              # Comma-separated formats to export
-# cover: assets/covers/cover.jpg  # Path to cover image for EPUB
+# cover: assets/covers/cover.jpg  # Path to cover image for EPUB; not for KDP, which adds
+#                                 # the cover uploaded at title setup ("Don't include your
+#                                 # cover image in your manuscript file", eBook Manuscript
+#                                 # Formatting Guide)
 # epub2: false                  # Force EPUB 2 format
 # extension: md                 # Custom file extension for markdown export
 # toc_depth: 2                  # TOC depth (1-3)

@@ -94,6 +94,45 @@ make ebook ARGS="--safe"
 
 The generated files will be available in the `output/` folder.
 
+### Print for KDP
+
+The paperback is the e-book on paper: `make kdp-paperback` builds the EPUB, sets it on
+6 x 9 in pages with `manuscripta-print-pdf` (manuscripta's print stylesheet, then
+`config/print.css`), checks that nothing runs into the paper edge, and renders the wrap
+cover (back, spine, front) for the page count of the interior:
+
+```bash
+# Once: system packages (Ubuntu/Debian) and the project environment
+sudo apt install libpango-1.0-0 libharfbuzz0b libpangoft2-1.0-0 libharfbuzz-subset0 \
+  fonts-dejavu fonts-inter poppler-utils
+make install
+
+# The e-book cover with title, from the background assets/covers/cover.png
+make ebook-cover
+
+# Interior and cover for the paperback
+make kdp-paperback
+```
+
+KDP takes two files: the interior `output/<name>_paperback.pdf` and the cover
+`output/cover-paperback.pdf`. The cover fits only the page count it was rendered for, so
+build both together after every change of the text. Upload the e-book without a cover
+inside: KDP adds the cover from the title setup.
+
+The hardcover takes the same interior; its cover wraps around the boards. KDP publishes
+no formula for that size: take it from KDP's cover calculator or from the upload check
+and pass it as WIDTHxHEIGHT in inches:
+
+```bash
+make kdp-hardcover HARDCOVER_SIZE=14.365x10.417
+```
+
+The cover takes title, subtitle and author from `config/metadata.yaml`, the back text from
+`config/cover-back-page-description.md`, the author text from
+`config/cover-back-page-author-introduction.md` and the photo
+`assets/author/author-backpage-image.jpeg` if it exists. Claim, colours and fonts are set
+at the top of `tools/cover/make_cover.py`.
+
 ---
 
 ### 5. Start Writing
@@ -154,6 +193,9 @@ Run `make help` for a full list. Key targets:
 | `make pdf`             | Export PDF                                  |
 | `make ebook`           | Export EPUB                                 |
 | `make paperback`       | Export print version (paperback)            |
+| `make kdp-paperback`   | Interior PDF, margin check and cover (KDP)  |
+| `make kdp-hardcover`   | Interior PDF, margin check and hardcover    |
+| `make ebook-cover`     | E-book cover with title from the background |
 | `make hardcover`       | Export print version (hardcover)            |
 | `make audiobook`       | Generate audiobook                          |
 | `make translate-en-de` | Translate English to German (DeepL)         |
