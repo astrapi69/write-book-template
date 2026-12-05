@@ -2,9 +2,10 @@
 
 Usage, from the repository root (the Makefile calls it):
 
-    make ebook-cover                                   # assets/covers/cover.jpg
-    make paperback-cover                               # page count of the print PDF
-    make hardcover-cover HARDCOVER_SIZE=14.365x10.417  # the size KDP names
+    make ebook-cover           # assets/covers/cover.jpg
+    make paperback hardcover   # the paperback's for the page count of the
+                               # interior, the hardcover's at the size KDP
+                               # named (config/metadata.yaml, hardcover_cover)
 
 The background is assets/covers/cover.png. Title, subtitle and author come
 from config/metadata.yaml, the back cover text from

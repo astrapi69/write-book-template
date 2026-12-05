@@ -1,7 +1,7 @@
 /* ========================================
    PRINT STYLESHEET OF THE BOOK (paperback and hardcover interior)
 
-   make paperback-pdf sets the EPUB on 6 x 9 in pages with
+   make paperback sets the EPUB on 6 x 9 in pages with
    manuscripta-print-pdf: the EPUB's own stylesheet (config/styles.css),
    then manuscripta's print stylesheet (page, margins, page numbers, table
    of contents with page numbers, URLs as footnotes), then this file.
