@@ -1,12 +1,14 @@
 name: Export
 
 # Builds the book and validates every EPUB it produces with EPUBCheck.
-# The target paperback-pdf sets the e-book on 6 x 9 in pages
-# (manuscripta-print-pdf, config/print.css), reports page size, page count
-# and fonts, checks that nothing runs into the paper edge, and renders the
-# paperback cover for that page count when assets/covers/cover.png exists;
-# with the repository variable HARDCOVER_SIZE (WIDTHxHEIGHT as KDP names it)
-# it also builds the hardcover files.
+# The target print runs the print targets of the Makefile: the e-book on
+# 6 x 9 in pages (manuscripta-print-pdf, config/print.css), checked so that
+# nothing runs into the paper edge, and the covers. It builds what the book
+# has the input for: the interior always (make print-interior), the
+# paperback cover when assets/covers/cover.png exists (make paperback), and
+# the hardcover files when config/metadata.yaml also names the size KDP gave
+# for the hardcover cover (make paperback hardcover). It reports page size,
+# page count and fonts of every PDF.
 #
 # Started by hand (workflow_dispatch), or by pushing a branch named
 # export/<anything>: GitHub starts a workflow by hand only when its file is
@@ -21,8 +23,7 @@ on:
         type: choice
         options:
           - ebook
-          - paperback
-          - paperback-pdf
+          - print
           - docx
         default: ebook
   push:
@@ -34,15 +35,14 @@ permissions:
 
 jobs:
   export:
-    name: export ${{ inputs.target || (startsWith(github.ref_name, 'export/paperback') && 'paperback-pdf') || 'ebook' }}
+    name: export ${{ inputs.target || (startsWith(github.ref_name, 'export/paperback') && 'print') || 'ebook' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # A push to export/paperback... builds the print PDF, any other export/ branch the e-book.
-      TARGET: ${{ inputs.target || (startsWith(github.ref_name, 'export/paperback') && 'paperback-pdf') || 'ebook' }}
+      # A push to export/paperback... builds the print files, any other export/ branch the e-book.
+      TARGET: ${{ inputs.target || (startsWith(github.ref_name, 'export/paperback') && 'print') || 'ebook' }}
       PANDOC_VERSION: "3.7.0.2"
       EPUBCHECK_VERSION: "5.4.0"
-      HARDCOVER_SIZE: ${{ vars.HARDCOVER_SIZE }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -77,7 +77,7 @@ jobs:
           epubcheck --version
 
       - name: Install the system packages for the print PDF
-        if: env.TARGET == 'paperback-pdf'
+        if: env.TARGET == 'print'
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -100,15 +100,28 @@ jobs:
         run: |
           set -uo pipefail
           git rev-parse HEAD | tee export-commit.txt
-          # Every target of this workflow is a target of the Makefile, run as
-          # it runs on a desktop.
-          make "${TARGET}" 2>&1 | tee export.log
+          # Every target of this workflow runs targets of the Makefile, as on a
+          # desktop; print builds the interior once and the covers the book
+          # has the input for.
+          targets="${TARGET}"
+          if [ "${TARGET}" = "print" ]; then
+            targets="print-interior"
+            if [ -f assets/covers/cover.png ]; then
+              targets="paperback"
+              if grep -q "^hardcover_cover:" config/metadata.yaml 2>/dev/null; then
+                targets="paperback hardcover"
+              fi
+            fi
+          fi
+          echo "make ${targets}" | tee export.log
+          # shellcheck disable=SC2086 # several make targets, split on purpose
+          make ${targets} 2>&1 | tee -a export.log
           code=${PIPESTATUS[0]}
           echo "exit code of the export: ${code}" | tee -a export.log
           exit "${code}"
 
       - name: Report the print PDF
-        if: always() && env.TARGET == 'paperback-pdf'
+        if: always() && env.TARGET == 'print'
         run: |
           set -uo pipefail
           status=0
@@ -122,29 +135,6 @@ jobs:
           echo "PDF files found: ${count}" | tee -a pdf-report.log
           if [ "${count}" -eq 0 ]; then status=1; fi
           exit "${status}"
-
-      - name: Check that nothing runs into the paper edge
-        if: env.TARGET == 'paperback-pdf'
-        run: |
-          set -euo pipefail
-          make paperback-margins | tee -a pdf-report.log
-
-      # kdp-hardcover exports anew, and the export empties output/: the
-      # hardcover comes first, the paperback cover after it.
-      - name: Build the hardcover files at the size KDP named
-        if: env.TARGET == 'paperback-pdf' && env.HARDCOVER_SIZE != '' && hashFiles('assets/covers/cover.png') != ''
-        run: |
-          set -euo pipefail
-          make kdp-hardcover | tee -a pdf-report.log
-          pdfinfo output/*_hardcover.pdf | grep -E "Pages|Page size" | tee -a pdf-report.log
-          pdfinfo output/cover-hardcover.pdf | grep -E "Pages|Page size" | tee -a pdf-report.log
-
-      - name: Render the paperback cover for the page count of the interior
-        if: env.TARGET == 'paperback-pdf' && hashFiles('assets/covers/cover.png') != ''
-        run: |
-          set -euo pipefail
-          make paperback-cover | tee -a pdf-report.log
-          pdfinfo output/cover-paperback.pdf | grep -E "Pages|Page size" | tee -a pdf-report.log
 
       - name: Validate every EPUB
         if: always()
