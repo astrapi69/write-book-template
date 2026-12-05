@@ -1346,14 +1346,14 @@ ftfy = ">=6.1,<7.0"
 
 [[package]]
 name = "manuscripta"
-version = "0.12.0"
+version = "0.13.0"
 description = "Book production pipeline for authors and self-publishers. Multi-format export (PDF, EPUB, DOCX, HTML, Markdown), audiobook generation, translation, and manuscript tooling."
 optional = false
 python-versions = "<4.0,>=3.11"
 groups = ["main"]
 files = [
-    {file = "manuscripta-0.12.0-py3-none-any.whl", hash = "sha256:4c022ab569ce2fb3b9b82b98a334887059877678987c75dc57eb202a64fb8aef"},
-    {file = "manuscripta-0.12.0.tar.gz", hash = "sha256:1dad9992d164a7123ed0498629466709b59451e1e72b70a2dd5b74bf6d095a57"},
+    {file = "manuscripta-0.13.0-py3-none-any.whl", hash = "sha256:a09abe0c605933ad787c81fc170d5dd939bbe7d5622b466845568467e7506525"},
+    {file = "manuscripta-0.13.0.tar.gz", hash = "sha256:cd1b1b51b785ee69abee88a7ede8a92bccc1a3cfaa47036a05b76a1e72fea305"},
 ]
 
 [package.dependencies]
@@ -2815,4 +2815,4 @@ test = ["pytest"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<4.0"
-content-hash = "9263ee74986e0cc03eb26c8165d054ae6bd07836534043ac5144f928ac6516dd"
+content-hash = "a6f32ce8ce6f498a2e1f798cc70c6d527f7417d93e769c785711831a3da592f6"

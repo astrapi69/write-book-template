@@ -147,8 +147,19 @@ has `hardcover_cover`.
 The cover takes title, subtitle and author from `config/metadata.yaml`, the back text from
 `config/cover-back-page-description.md`, the author text from
 `config/cover-back-page-author-introduction.md` and the photo
-`assets/author/author-backpage-image.jpeg` if it exists. Claim, colours and fonts are set
-at the top of `tools/cover/make_cover.py`.
+`assets/author/author-backpage-image.jpeg` if it exists. The covers come from manuscripta
+(`manuscripta-cover`, `manuscripta-hardcover-size`); claim, colours and fonts are
+manuscripta's unless the optional block `cover_look` in `config/metadata.yaml` names others:
+
+```yaml
+cover_look:
+  claim: "One short line under the subtitle."
+  accent_colour: "#ff5ccd"       # the claim and the last back paragraph
+```
+
+The other keys (`title_colour`, `text_colour`, `shade_colour`, `font_bold`, `font_semibold`,
+`font_medium`, `font_regular`) are listed in manuscripta's README, "Covers for the e-book and
+KDP".
 
 ---
 

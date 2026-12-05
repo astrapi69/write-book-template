@@ -119,8 +119,8 @@ ebook-copy: ## Export E-Book and copy EPUB to ~/Downloads (or EPUB_DEST)
 
 .PHONY: print-interior paperback hardcover ebook-cover
 
-# Python for the cover scripts: the project environment (Pillow, PyYAML)
-COVER_PYTHON ?= $(POETRY) run python
+# The covers come from manuscripta (0.13.0): manuscripta-cover sets them on
+# this background, manuscripta-hardcover-size reads the hardcover size.
 COVER_BACKGROUND ?= assets/covers/cover.png
 
 print-interior: ebook ## Print interior only: the e-book on 6 x 9 in pages, checked against the paper edge
@@ -133,7 +133,7 @@ print-interior: ebook ## Print interior only: the e-book on 6 x 9 in pages, chec
 paperback: print-interior ## Paperback for KDP: the interior, its margin check, and the cover for its page count
 	@pdf="$$(ls output/*_paperback.pdf | head -n 1)"; \
 	pages="$$(pdfinfo "$$pdf" | awk '/^Pages:/ {print $$2}')"; \
-	$(COVER_PYTHON) -I tools/cover/make_cover.py --wrap "$$pages" $(COVER_BACKGROUND) output/cover-paperback.pdf && \
+	$(POETRY) run manuscripta-cover --wrap "$$pages" $(COVER_BACKGROUND) output/cover-paperback.pdf && \
 	echo "Upload to KDP: interior $$pdf, cover output/cover-paperback.pdf"
 
 # HARDCOVER_SIZE=WIDTHxHEIGHT overrides config/metadata.yaml, to try a size.
@@ -144,15 +144,15 @@ hardcover: print-interior ## Hardcover for KDP: the same interior and the cover 
 	pages="$$(pdfinfo "$$pdf" | awk '/^Pages:/ {print $$2}')"; \
 	size="$(HARDCOVER_SIZE)"; \
 	if [ -z "$$size" ]; then \
-		size="$$($(COVER_PYTHON) -I tools/cover/hardcover_size.py config/metadata.yaml "$$pages")" || exit 1; \
+		size="$$($(POETRY) run manuscripta-hardcover-size config/metadata.yaml "$$pages")" || exit 1; \
 	fi; \
 	interior="$${pdf%_paperback.pdf}_hardcover.pdf"; \
 	cp "$$pdf" "$$interior" && \
-	$(COVER_PYTHON) -I tools/cover/make_cover.py --hardcover "$$size" $(COVER_BACKGROUND) output/cover-hardcover.pdf && \
+	$(POETRY) run manuscripta-cover --hardcover "$$size" $(COVER_BACKGROUND) output/cover-hardcover.pdf && \
 	echo "Upload to KDP: interior $$interior, cover output/cover-hardcover.pdf"
 
 ebook-cover: ## E-book cover with title (assets/covers/cover.jpg) from the background
-	@$(COVER_PYTHON) -I tools/cover/make_cover.py $(COVER_BACKGROUND) assets/covers/cover.jpg
+	@$(POETRY) run manuscripta-cover $(COVER_BACKGROUND) assets/covers/cover.jpg
 
 # Single-format convenience targets
 pdf: ## Export PDF
