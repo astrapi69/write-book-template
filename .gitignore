@@ -39,3 +39,8 @@ dist
 *.log
 .skiplist
 logs/
+
+##########
+# Python #
+##########
+__pycache__/
