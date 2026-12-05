@@ -13,7 +13,7 @@ Authors can create, format, and export books in multiple formats: PDF, EPUB, DOC
 - Structured directory layout for chapters, front matter, back matter, and assets
 - Markdown-based writing for clarity and compatibility
 - Multi-format export via Pandoc (PDF, EPUB, DOCX, HTML, Markdown)
-- Print versions optimized for paperback and hardcover (KDP-ready)
+- Print for KDP: interior PDF and covers for paperback and hardcover
 - Audiobook generation with pluggable TTS engines
 - Translation support via DeepL and LMStudio
 - Manuscript validation and sanitization via [manuscript-tools](https://pypi.org/project/manuscript-tools/)
@@ -84,9 +84,8 @@ make docx
 make html
 make markdown
 
-# Print versions
-make paperback
-make hardcover
+# Print for KDP: interior and cover (see "Print for KDP" below)
+make paperback hardcover
 
 # Safe mode (fast drafts, no source modifications)
 make ebook ARGS="--safe"
@@ -96,7 +95,7 @@ The generated files will be available in the `output/` folder.
 
 ### Print for KDP
 
-The paperback is the e-book on paper: `make kdp-paperback` builds the EPUB, sets it on
+The paperback is the e-book on paper: `make paperback` builds the EPUB, sets it on
 6 x 9 in pages with `manuscripta-print-pdf` (manuscripta's print stylesheet, then
 `config/print.css`), checks that nothing runs into the paper edge, and renders the wrap
 cover (back, spine, front) for the page count of the interior:
@@ -111,21 +110,39 @@ make install
 make ebook-cover
 
 # Interior and cover for the paperback
-make kdp-paperback
+make paperback
 ```
 
 KDP takes two files: the interior `output/<name>_paperback.pdf` and the cover
 `output/cover-paperback.pdf`. The cover fits only the page count it was rendered for, so
 build both together after every change of the text. Upload the e-book without a cover
-inside: KDP adds the cover from the title setup.
+inside: KDP adds the cover from the title setup. `make print-interior` builds the interior
+and its margin check alone, without a cover.
 
-The hardcover takes the same interior; its cover wraps around the boards. KDP publishes
-no formula for that size: take it from KDP's cover calculator or from the upload check
-and pass it as WIDTHxHEIGHT in inches:
+The hardcover takes the same interior (`make hardcover` copies it to
+`output/<name>_hardcover.pdf`); its cover wraps around the boards. KDP publishes no formula
+for that size: its cover calculator and its upload check name it for a page count. That
+size and its page count go into `config/metadata.yaml`:
+
+```yaml
+hardcover_cover:
+  size: "14.365x10.417"   # WIDTHxHEIGHT in inches, as KDP names it
+  pages: 267              # the interior KDP named it for
+```
+
+`make hardcover` stops when the interior has another page count; take the size for it from
+KDP. To try a size without writing it down: `make hardcover HARDCOVER_SIZE=WIDTHxHEIGHT`.
+Each target exports the e-book first, which empties `output/`, so build both print
+editions in one call:
 
 ```bash
-make kdp-hardcover HARDCOVER_SIZE=14.365x10.417
+make paperback hardcover
 ```
+
+The export workflow (`.github/workflows/export.yml`) builds the same files when a branch
+named `export/paperback...` is pushed: the interior always, the paperback cover when
+`assets/covers/cover.png` exists, and the hardcover files when `config/metadata.yaml` also
+has `hardcover_cover`.
 
 The cover takes title, subtitle and author from `config/metadata.yaml`, the back text from
 `config/cover-back-page-description.md`, the author text from
@@ -192,11 +209,9 @@ Run `make help` for a full list. Key targets:
 | `make export`          | Export all formats with cover               |
 | `make pdf`             | Export PDF                                  |
 | `make ebook`           | Export EPUB                                 |
-| `make paperback`       | Export print version (paperback)            |
-| `make kdp-paperback`   | Interior PDF, margin check and cover (KDP)  |
-| `make kdp-hardcover`   | Interior PDF, margin check and hardcover    |
+| `make paperback`       | Interior PDF, margin check and cover (KDP)  |
+| `make hardcover`       | Same interior, hardcover cover (KDP)        |
 | `make ebook-cover`     | E-book cover with title from the background |
-| `make hardcover`       | Export print version (hardcover)            |
 | `make audiobook`       | Generate audiobook                          |
 | `make translate-en-de` | Translate English to German (DeepL)         |
 | `make ms-check`        | Run manuscript style checks                 |
