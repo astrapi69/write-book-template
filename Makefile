@@ -374,7 +374,8 @@ precommit: ## Run all pre-commit hooks
 # cover when $(COVER_BACKGROUND) exists, the hardcover files when
 # config/metadata.yaml also has hardcover_cover), and EPUBCheck on every
 # EPUB in output/. It stops at the first step that fails, and it refuses a
-# working tree with uncommitted changes, since its result stands for a
+# working tree with uncommitted changes, before the steps and after them
+# (an export can rewrite a tracked file), since its result stands for a
 # commit. See "Editions and Releases" in README.md.
 
 .PHONY: epubcheck release-check
@@ -409,11 +410,15 @@ release-check: ## Release gate for a commit: pre-commit on all files, e-book, pr
 	@targets="print-interior"; \
 	if [ -f "$(COVER_BACKGROUND)" ]; then \
 		targets="paperback"; \
-		if grep -q "^hardcover_cover:" config/metadata.yaml 2>/dev/null; then targets="paperback hardcover"; fi; \
+		if $(POETRY) run python -c "import sys, yaml; sys.exit('hardcover_cover' not in (yaml.safe_load(open('config/metadata.yaml', encoding='utf-8')) or {}))" 2>/dev/null; then targets="paperback hardcover"; fi; \
 	fi; \
 	commit="$$(git rev-parse HEAD)"; \
 	echo "release-check: commit $$commit" && \
 	echo "release-check: pre-commit on all files" && $(MAKE) --no-print-directory precommit && \
 	echo "release-check: make $$targets" && $(MAKE) --no-print-directory $$targets && \
 	echo "release-check: EPUBCheck" && $(MAKE) --no-print-directory epubcheck && \
+	if [ -n "$$(git status --porcelain)" ]; then \
+		echo "release-check: the steps changed the working tree; the result does not stand for commit $$commit" >&2; \
+		git status --short >&2; \
+		exit 1; fi && \
 	echo "release-check: passed for commit $$commit (pre-commit on all files, make $$targets, epubcheck)"

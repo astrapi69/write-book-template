@@ -194,8 +194,9 @@ A change that concerns several editions goes into each work branch by its own pu
    `assets/covers/cover.png` exists, the hardcover files when `config/metadata.yaml` also has
    `hardcover_cover`), and validates every EPUB in `output/` with
    [EPUBCheck](https://www.w3.org/publishing/epubcheck/), which has to be installed. It refuses a working tree
-   with uncommitted changes, since its result stands for a commit, and stops at the first step that fails.
-   `make epubcheck` runs the validation alone.
+   with uncommitted changes, before the steps and again after them (an export can rewrite a tracked file),
+   since its result stands for a commit, and stops at the first step that fails. `make epubcheck` runs the
+   validation alone.
 3. Cut a release branch from the work branch (`release/X.Y.Z`, or `release/X.Y.Z-de` for an edition) and open
    the release pull request from it into the release branch. Where the repository deletes the head branch of a
    merged pull request (its setting "Automatically delete head branches"), the work branch itself must not be
