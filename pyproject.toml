@@ -8,9 +8,11 @@ description = "Template project for writing and publishing books using markdown 
 readme = "README.md"
 requires-python = ">=3.11,<4.0"
 dependencies = [
-    # 0.12.0 brings manuscripta-print-pdf and manuscripta-check-margins, which
-    # make paperback and make hardcover call; [print] adds WeasyPrint.
-    "manuscripta[print]>=0.12.0,<1",
+    # 0.13.0 brings manuscripta-cover and manuscripta-hardcover-size, and puts
+    # config/print.css on top of the EPUB's stylesheet; make paperback and
+    # make hardcover call them with manuscripta-print-pdf and
+    # manuscripta-check-margins (0.12.0). [print] adds WeasyPrint.
+    "manuscripta[print]>=0.13.0,<1",
     "manuscript-tools>=0.6.0,<1",
 ]
 

@@ -5,7 +5,8 @@
    manuscripta-print-pdf: the EPUB's own stylesheet (config/styles.css),
    then manuscripta's print stylesheet (page, margins, page numbers, table
    of contents with page numbers, URLs as footnotes), then this file.
-   Anything here overrides both; a different page size, margins or base
+   A rule here overrides both at equal specificity, without !important
+   (manuscripta 0.13.0 and later); a different page size, margins or base
    font size go here too.
 
    The body font: an e-book can name a font the reader has (Georgia, for

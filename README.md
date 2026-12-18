@@ -147,8 +147,19 @@ has `hardcover_cover`.
 The cover takes title, subtitle and author from `config/metadata.yaml`, the back text from
 `config/cover-back-page-description.md`, the author text from
 `config/cover-back-page-author-introduction.md` and the photo
-`assets/author/author-backpage-image.jpeg` if it exists. Claim, colours and fonts are set
-at the top of `tools/cover/make_cover.py`.
+`assets/author/author-backpage-image.jpeg` if it exists. The covers come from manuscripta
+(`manuscripta-cover`, `manuscripta-hardcover-size`); claim, colours and fonts are
+manuscripta's unless the optional block `cover_look` in `config/metadata.yaml` names others:
+
+```yaml
+cover_look:
+  claim: "One short line under the subtitle."
+  accent_colour: "#ff5ccd"       # the claim and the last back paragraph
+```
+
+The other keys (`title_colour`, `text_colour`, `shade_colour`, `font_bold`, `font_semibold`,
+`font_medium`, `font_regular`) are listed in manuscripta's README, "Covers for the e-book and
+KDP".
 
 ---
 
@@ -157,6 +168,58 @@ at the top of `tools/cover/make_cover.py`.
 - Add chapters in `manuscript/chapters/`
 - Edit `manuscript/front-matter/toc.md` for your table of contents
 - Add illustrations or diagrams under `assets/`
+
+---
+
+## Editions and Releases
+
+A book keeps two long-lived branches: a work branch that takes every change by pull request, and a release
+branch that holds only what was released. A book in several languages keeps one such pair per edition, named
+after the language, and tags each edition on its own:
+
+| Book                 | Work branch  | Release branch | Tag         |
+|----------------------|--------------|----------------|-------------|
+| One language         | `develop`    | `main`         | `vX.Y.Z`    |
+| German edition       | `develop-de` | `main-de`      | `vX.Y.Z-de` |
+| English edition      | `develop-en` | `main-en`      | `vX.Y.Z-en` |
+
+A change that concerns several editions goes into each work branch by its own pull request.
+
+### Releasing an Edition
+
+1. Raise `version` in `pyproject.toml` by pull request into the work branch. Change the repository's own texts
+   that describe the release (this README, publishing notes) in the same step, so that the tag holds them.
+2. Run `make release-check` on that commit. It runs every pre-commit hook on all files, builds the e-book and
+   the print files the book has the input for (the interior always, the paperback cover when
+   `assets/covers/cover.png` exists, the hardcover files when `config/metadata.yaml` also has
+   `hardcover_cover`), and validates every EPUB in `output/` with
+   [EPUBCheck](https://www.w3.org/publishing/epubcheck/), which has to be installed. It refuses a working tree
+   with uncommitted changes, since its result stands for a commit, and stops at the first step that fails.
+   `make epubcheck` runs the validation alone.
+3. Cut a release branch from the work branch (`release/X.Y.Z`, or `release/X.Y.Z-de` for an edition) and open
+   the release pull request from it into the release branch. Where the repository deletes the head branch of a
+   merged pull request (its setting "Automatically delete head branches"), the work branch itself must not be
+   the head: the merge would delete it.
+4. Merge, and check that the merge commit has the tree that step 2 checked:
+   `git diff --quiet <checked commit> <merge commit>`.
+5. Set an annotated tag on the merge commit, with the results of step 2 in its message (`make tag-message`
+   writes a tag message file).
+
+### Workflows in a Private Repository
+
+`ci.yml` starts on every push to `main` and `develop` and on every pull request; `export.yml` starts by hand or
+on a branch named `export/...`. Standard GitHub-hosted runners are free in a public repository; in a private one
+each run uses the account's included minutes and is billed beyond them
+([GitHub Docs, "GitHub Actions billing"](https://docs.github.com/en/billing/concepts/product-billing/github-actions)).
+To spend runs on releases only, let both workflows start on the release branches alone and run the same checks
+locally in between (`make precommit`, `make release-check`):
+
+```yaml
+on:
+  push:
+    branches:
+      - main        # with editions: main-de, main-en
+```
 
 ---
 
@@ -212,6 +275,8 @@ Run `make help` for a full list. Key targets:
 | `make paperback`       | Interior PDF, margin check and cover (KDP)  |
 | `make hardcover`       | Same interior, hardcover cover (KDP)        |
 | `make ebook-cover`     | E-book cover with title from the background |
+| `make epubcheck`       | Validate every EPUB in output/ (EPUBCheck)  |
+| `make release-check`   | Release gate: hooks, exports, EPUBCheck     |
 | `make audiobook`       | Generate audiobook                          |
 | `make translate-en-de` | Translate English to German (DeepL)         |
 | `make ms-check`        | Run manuscript style checks                 |

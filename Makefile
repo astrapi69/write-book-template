@@ -119,8 +119,8 @@ ebook-copy: ## Export E-Book and copy EPUB to ~/Downloads (or EPUB_DEST)
 
 .PHONY: print-interior paperback hardcover ebook-cover
 
-# Python for the cover scripts: the project environment (Pillow, PyYAML)
-COVER_PYTHON ?= $(POETRY) run python
+# The covers come from manuscripta (0.13.0): manuscripta-cover sets them on
+# this background, manuscripta-hardcover-size reads the hardcover size.
 COVER_BACKGROUND ?= assets/covers/cover.png
 
 print-interior: ebook ## Print interior only: the e-book on 6 x 9 in pages, checked against the paper edge
@@ -133,7 +133,7 @@ print-interior: ebook ## Print interior only: the e-book on 6 x 9 in pages, chec
 paperback: print-interior ## Paperback for KDP: the interior, its margin check, and the cover for its page count
 	@pdf="$$(ls output/*_paperback.pdf | head -n 1)"; \
 	pages="$$(pdfinfo "$$pdf" | awk '/^Pages:/ {print $$2}')"; \
-	$(COVER_PYTHON) -I tools/cover/make_cover.py --wrap "$$pages" $(COVER_BACKGROUND) output/cover-paperback.pdf && \
+	$(POETRY) run manuscripta-cover --wrap "$$pages" $(COVER_BACKGROUND) output/cover-paperback.pdf && \
 	echo "Upload to KDP: interior $$pdf, cover output/cover-paperback.pdf"
 
 # HARDCOVER_SIZE=WIDTHxHEIGHT overrides config/metadata.yaml, to try a size.
@@ -144,15 +144,15 @@ hardcover: print-interior ## Hardcover for KDP: the same interior and the cover 
 	pages="$$(pdfinfo "$$pdf" | awk '/^Pages:/ {print $$2}')"; \
 	size="$(HARDCOVER_SIZE)"; \
 	if [ -z "$$size" ]; then \
-		size="$$($(COVER_PYTHON) -I tools/cover/hardcover_size.py config/metadata.yaml "$$pages")" || exit 1; \
+		size="$$($(POETRY) run manuscripta-hardcover-size config/metadata.yaml "$$pages")" || exit 1; \
 	fi; \
 	interior="$${pdf%_paperback.pdf}_hardcover.pdf"; \
 	cp "$$pdf" "$$interior" && \
-	$(COVER_PYTHON) -I tools/cover/make_cover.py --hardcover "$$size" $(COVER_BACKGROUND) output/cover-hardcover.pdf && \
+	$(POETRY) run manuscripta-cover --hardcover "$$size" $(COVER_BACKGROUND) output/cover-hardcover.pdf && \
 	echo "Upload to KDP: interior $$interior, cover output/cover-hardcover.pdf"
 
 ebook-cover: ## E-book cover with title (assets/covers/cover.jpg) from the background
-	@$(COVER_PYTHON) -I tools/cover/make_cover.py $(COVER_BACKGROUND) assets/covers/cover.jpg
+	@$(POETRY) run manuscripta-cover $(COVER_BACKGROUND) assets/covers/cover.jpg
 
 # Single-format convenience targets
 pdf: ## Export PDF
@@ -364,3 +364,56 @@ lint: mdlint codespell ## Run all linters (markdownlint + codespell)
 
 precommit: ## Run all pre-commit hooks
 	@$(POETRY) run pre-commit run -a
+
+# ----------------------------------------------------------------------
+# Release check
+# ----------------------------------------------------------------------
+# What the workflows check, as one local command, for the commit a release
+# is cut from: every pre-commit hook on all files, the e-book, the print
+# files the book has the input for (the interior always, the paperback
+# cover when $(COVER_BACKGROUND) exists, the hardcover files when
+# config/metadata.yaml also has hardcover_cover), and EPUBCheck on every
+# EPUB in output/. It stops at the first step that fails, and it refuses a
+# working tree with uncommitted changes, since its result stands for a
+# commit. See "Editions and Releases" in README.md.
+
+.PHONY: epubcheck release-check
+
+# EPUBCheck, the EPUB validator of the W3C: https://www.w3.org/publishing/epubcheck/
+EPUBCHECK ?= epubcheck
+
+define _require_epubcheck
+	@command -v $(EPUBCHECK) >/dev/null 2>&1 || { \
+		echo "epubcheck: command '$(EPUBCHECK)' not found; install EPUBCheck or name it with EPUBCHECK=<command>" >&2; \
+		exit 1; }
+endef
+
+epubcheck: ## Validate every EPUB in output/ with EPUBCheck (build it first: make ebook)
+	$(call _require_epubcheck)
+	@count=0; failed=0; \
+	while IFS= read -r epub; do \
+		count=$$((count + 1)); \
+		echo "== $$epub"; \
+		$(EPUBCHECK) "$$epub" || failed=$$((failed + 1)); \
+	done < <(find output -name "*.epub" 2>/dev/null | sort); \
+	echo "EPUB files validated: $$count, with errors: $$failed"; \
+	if [ "$$count" -eq 0 ]; then echo "epubcheck: no EPUB in output/; run 'make ebook' first" >&2; exit 1; fi; \
+	[ "$$failed" -eq 0 ]
+
+release-check: ## Release gate for a commit: pre-commit on all files, e-book, print files, EPUBCheck
+	@if [ -n "$$(git status --porcelain)" ]; then \
+		echo "release-check: the working tree has uncommitted changes; commit them first, the result stands for a commit" >&2; \
+		git status --short >&2; \
+		exit 1; fi
+	$(call _require_epubcheck)
+	@targets="print-interior"; \
+	if [ -f "$(COVER_BACKGROUND)" ]; then \
+		targets="paperback"; \
+		if grep -q "^hardcover_cover:" config/metadata.yaml 2>/dev/null; then targets="paperback hardcover"; fi; \
+	fi; \
+	commit="$$(git rev-parse HEAD)"; \
+	echo "release-check: commit $$commit" && \
+	echo "release-check: pre-commit on all files" && $(MAKE) --no-print-directory precommit && \
+	echo "release-check: make $$targets" && $(MAKE) --no-print-directory $$targets && \
+	echo "release-check: EPUBCheck" && $(MAKE) --no-print-directory epubcheck && \
+	echo "release-check: passed for commit $$commit (pre-commit on all files, make $$targets, epubcheck)"

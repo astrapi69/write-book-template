@@ -45,19 +45,6 @@ repos:
       - id: gitleaks
         args: ["--staged"]
 
-  # --- Print covers ---------------------------------------------------------
-  # make hardcover takes the cover size from config/metadata.yaml only for the
-  # page count KDP named it for.
-  - repo: local
-    hooks:
-      - id: cover-tests
-        name: tests of the cover tools
-        entry: python -m unittest discover -s tools/cover -p "test_*.py"
-        language: python
-        additional_dependencies: ["pyyaml==6.0.3"]
-        pass_filenames: false
-        files: ^tools/cover/
-
   # --- Misc / Hygiene -------------------------------------------------------
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
