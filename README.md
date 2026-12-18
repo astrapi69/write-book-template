@@ -267,22 +267,26 @@ write-book-template/
 
 Run `make help` for a full list. Key targets:
 
-| Target                 | Description                                 |
-|------------------------|---------------------------------------------|
-| `make setup`           | Install dependencies and initialize project |
-| `make export`          | Export all formats with cover               |
-| `make pdf`             | Export PDF                                  |
-| `make ebook`           | Export EPUB                                 |
-| `make paperback`       | Interior PDF, margin check and cover (KDP)  |
-| `make hardcover`       | Same interior, hardcover cover (KDP)        |
-| `make ebook-cover`     | E-book cover with title from the background |
-| `make epubcheck`       | Validate every EPUB in output/ (EPUBCheck)  |
-| `make release-check`   | Release gate: hooks, exports, EPUBCheck     |
-| `make audiobook`       | Generate audiobook                          |
-| `make translate-en-de` | Translate English to German (DeepL)         |
-| `make ms-check`        | Run manuscript style checks                 |
-| `make ms-validate`     | Full manuscript validation pipeline         |
-| `make clean`           | Remove output and cache artifacts           |
+| Target                   | Description                                 |
+|--------------------------|---------------------------------------------|
+| `make setup`             | Install dependencies and initialize project |
+| `make export`            | Export all formats with cover               |
+| `make pdf`               | Export PDF                                  |
+| `make ebook`             | Export EPUB                                 |
+| `make paperback`         | Interior PDF, margin check and cover (KDP)  |
+| `make hardcover`         | Same interior, hardcover cover (KDP)        |
+| `make ebook-cover`       | E-book cover with title from the background |
+| `make epubcheck`         | Validate every EPUB in output/ (EPUBCheck)  |
+| `make release-check`     | Release gate: hooks, exports, EPUBCheck     |
+| `make check-links`       | Fetch every outside link of the EPUBs       |
+| `make kdp-description`   | Check the book description for KDP          |
+| `make check-translation` | Compare a translation with its original     |
+| `make apply-edits`       | Apply a reviewed list of replacements       |
+| `make audiobook`         | Generate audiobook                          |
+| `make translate-en-de`   | Translate English to German (DeepL)         |
+| `make ms-check`          | Run manuscript style checks                 |
+| `make ms-validate`       | Full manuscript validation pipeline         |
+| `make clean`             | Remove output and cache artifacts           |
 
 Full documentation: [Makefile Overview (Wiki)](https://github.com/astrapi69/write-book-template/wiki/Makefile-Overview)
 
