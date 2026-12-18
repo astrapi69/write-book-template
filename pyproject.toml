@@ -12,7 +12,11 @@ dependencies = [
     # config/print.css on top of the EPUB's stylesheet; make paperback and
     # make hardcover call them with manuscripta-print-pdf and
     # manuscripta-check-margins (0.12.0). [print] adds WeasyPrint.
-    "manuscripta[print]>=0.13.0,<1",
+    # 0.14.0 brings manuscripta-check-links, manuscripta-kdp-description and
+    # manuscripta-apply-edits, 0.15.0 manuscripta-check-translation; make
+    # check-links, kdp-description, apply-edits and check-translation call
+    # them.
+    "manuscripta[print]>=0.15.0,<1",
     "manuscript-tools>=0.6.0,<1",
 ]
 
