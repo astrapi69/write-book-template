@@ -223,6 +223,8 @@ Run `make help` for a full list. Key targets:
 | `make paperback`       | Interior PDF, margin check and cover (KDP)  |
 | `make hardcover`       | Same interior, hardcover cover (KDP)        |
 | `make ebook-cover`     | E-book cover with title from the background |
+| `make epubcheck`       | Validate every EPUB in output/ (EPUBCheck)  |
+| `make release-check`   | Release gate: hooks, exports, EPUBCheck     |
 | `make audiobook`       | Generate audiobook                          |
 | `make translate-en-de` | Translate English to German (DeepL)         |
 | `make ms-check`        | Run manuscript style checks                 |
