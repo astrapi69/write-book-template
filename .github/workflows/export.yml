@@ -98,7 +98,10 @@ jobs:
 
       - name: Export
         run: |
-          set -uo pipefail
+          # The runner starts this script with bash -e. The step goes on after
+          # an export that failed, to write its exit code into export.log,
+          # so -e is switched off.
+          set +e -uo pipefail
           git rev-parse HEAD | tee export-commit.txt
           # Every target of this workflow runs targets of the Makefile, as on a
           # desktop; print builds the interior once and the covers the book
@@ -127,7 +130,10 @@ jobs:
       - name: Report the print PDF
         if: always() && env.TARGET == 'print'
         run: |
-          set -uo pipefail
+          # The runner starts this script with bash -e. The report goes on
+          # to the next PDF when a line of it finds nothing, so -e is
+          # switched off; the step fails only when there is no PDF.
+          set +e -uo pipefail
           status=0
           count=0
           while IFS= read -r -d '' pdf; do
@@ -143,7 +149,10 @@ jobs:
       - name: Validate every EPUB
         if: always()
         run: |
-          set -uo pipefail
+          # The runner starts this script with bash -e. The step goes on after
+          # an EPUB that failed, to validate every EPUB and to record each
+          # exit code, so -e is switched off; status carries the failure.
+          set +e -uo pipefail
           status=0
           count=0
           while IFS= read -r -d '' epub; do
