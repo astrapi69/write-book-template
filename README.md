@@ -192,7 +192,8 @@ A change that concerns several editions goes into each work branch by its own pu
 2. Run `make release-check` on that commit. It runs every pre-commit hook on all files, builds the e-book and
    the print files the book has the input for (the interior always, the paperback cover when
    `assets/covers/cover.png` exists, the hardcover files when `config/metadata.yaml` also has
-   `hardcover_cover`), and validates every EPUB in `output/` with
+   `hardcover_cover`; `make print-targets` names them), and validates every EPUB in
+   `output/` with
    [EPUBCheck](https://www.w3.org/publishing/epubcheck/), which has to be installed. It refuses a working tree
    with uncommitted changes, before the steps and again after them (an export can rewrite a tracked file),
    since its result stands for a commit, and stops at the first step that fails. `make epubcheck` runs the

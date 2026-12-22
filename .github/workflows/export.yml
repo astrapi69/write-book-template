@@ -105,16 +105,13 @@ jobs:
           # has the input for.
           targets="${TARGET}"
           if [ "${TARGET}" = "print" ]; then
-            targets="print-interior"
-            if [ -f assets/covers/cover.png ]; then
-              targets="paperback"
-              # The question release-check asks in the Makefile, word for word:
-              # is hardcover_cover a key of config/metadata.yaml, read as YAML?
-              # A quoted key counts; a missing file or one that is no mapping
-              # does not. Both places have to choose the same targets.
-              if poetry run python -c "import sys, yaml; sys.exit('hardcover_cover' not in (yaml.safe_load(open('config/metadata.yaml', encoding='utf-8')) or {}))" 2>/dev/null; then
-                targets="paperback hardcover"
-              fi
+            # The Makefile names them (make print-targets) from the same
+            # definition release-check runs, so this workflow and the local
+            # gate cannot choose differently.
+            targets="$(make --no-print-directory print-targets)"
+            if [ -z "${targets}" ]; then
+              echo "make print-targets named no target" | tee export.log
+              exit 1
             fi
           fi
           echo "make ${targets}" | tee export.log

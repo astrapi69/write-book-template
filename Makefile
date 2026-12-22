@@ -431,13 +431,14 @@ precommit: ## Run all pre-commit hooks
 # is cut from: every pre-commit hook on all files, the e-book, the print
 # files the book has the input for (the interior always, the paperback
 # cover when $(COVER_BACKGROUND) exists, the hardcover files when
-# config/metadata.yaml also has hardcover_cover), and EPUBCheck on every
-# EPUB in output/. It stops at the first step that fails, and it refuses a
-# working tree with uncommitted changes, before the steps and after them
-# (an export can rewrite a tracked file), since its result stands for a
-# commit. See "Editions and Releases" in README.md.
+# config/metadata.yaml also has hardcover_cover; make print-targets names
+# them), and EPUBCheck on every EPUB in output/. It stops at the first step
+# that fails, and it refuses a working tree with uncommitted changes,
+# before the steps and after them (an export can rewrite a tracked file),
+# since its result stands for a commit. See "Editions and Releases" in
+# README.md.
 
-.PHONY: epubcheck release-check
+.PHONY: epubcheck print-targets release-check
 
 # EPUBCheck, the EPUB validator of the W3C: https://www.w3.org/publishing/epubcheck/
 EPUBCHECK ?= epubcheck
@@ -460,17 +461,31 @@ epubcheck: ## Validate every EPUB in output/ with EPUBCheck (build it first: mak
 	if [ "$$count" -eq 0 ]; then echo "epubcheck: no EPUB in output/; run 'make ebook' first" >&2; exit 1; fi; \
 	[ "$$failed" -eq 0 ]
 
+# The print targets this book has the input for: the interior always, the
+# paperback cover when $(COVER_BACKGROUND) exists, the hardcover files when
+# config/metadata.yaml also has the key hardcover_cover (read as YAML, so a
+# quoted key counts; a missing, empty or unparsable file does not).
+# The selection stands here once: release-check runs this shell text, and
+# the Export workflow asks make print-targets, so the local gate and the
+# workflow cannot choose differently. It leaves its answer in $targets.
+define _print_targets
+targets="print-interior"; \
+if [ -f "$(COVER_BACKGROUND)" ]; then \
+	targets="paperback"; \
+	if $(POETRY) run python -c "import sys, yaml; sys.exit('hardcover_cover' not in (yaml.safe_load(open('config/metadata.yaml', encoding='utf-8')) or {}))" >/dev/null 2>&1; then targets="paperback hardcover"; fi; \
+fi
+endef
+
+print-targets: ## Name the print targets this book has the input for
+	@$(_print_targets); echo "$$targets"
+
 release-check: ## Release gate for a commit: pre-commit on all files, e-book, print files, EPUBCheck
 	@if [ -n "$$(git status --porcelain)" ]; then \
 		echo "release-check: the working tree has uncommitted changes; commit them first, the result stands for a commit" >&2; \
 		git status --short >&2; \
 		exit 1; fi
 	$(call _require_epubcheck)
-	@targets="print-interior"; \
-	if [ -f "$(COVER_BACKGROUND)" ]; then \
-		targets="paperback"; \
-		if $(POETRY) run python -c "import sys, yaml; sys.exit('hardcover_cover' not in (yaml.safe_load(open('config/metadata.yaml', encoding='utf-8')) or {}))" 2>/dev/null; then targets="paperback hardcover"; fi; \
-	fi; \
+	@$(_print_targets); \
 	commit="$$(git rev-parse HEAD)"; \
 	echo "release-check: commit $$commit" && \
 	echo "release-check: pre-commit on all files" && $(MAKE) --no-print-directory precommit && \
