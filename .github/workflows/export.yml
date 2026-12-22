@@ -128,8 +128,9 @@ jobs:
         if: always() && env.TARGET == 'print'
         run: |
           # The runner starts this script with bash -e. The report goes on
-          # to the next PDF when a line of it finds nothing, so -e is
-          # switched off; the step fails only when there is no PDF.
+          # to the next PDF after one that pdfinfo or pdffonts could not
+          # read, so -e is switched off; status carries that failure, and
+          # the step fails as well when there is no PDF.
           set +e -uo pipefail
           status=0
           count=0
@@ -137,7 +138,19 @@ jobs:
             count=$((count + 1))
             echo "== ${pdf}" | tee -a pdf-report.log
             pdfinfo "${pdf}" 2>&1 | grep -E "Pages|Page size|PDF version" | tee -a pdf-report.log
+            # The status of pdfinfo, not of grep: a PDF whose lines grep
+            # does not find is no failure, a PDF pdfinfo cannot read is one.
+            code=${PIPESTATUS[0]}
+            if [ "${code}" -ne 0 ]; then
+              echo "exit code of pdfinfo: ${code}" | tee -a pdf-report.log
+              status=1
+            fi
             pdffonts "${pdf}" 2>&1 | tee -a pdf-report.log
+            code=${PIPESTATUS[0]}
+            if [ "${code}" -ne 0 ]; then
+              echo "exit code of pdffonts: ${code}" | tee -a pdf-report.log
+              status=1
+            fi
           done < <(find output -name "*.pdf" -print0 2>/dev/null)
           echo "PDF files found: ${count}" | tee -a pdf-report.log
           if [ "${count}" -eq 0 ]; then status=1; fi
