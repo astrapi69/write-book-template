@@ -98,23 +98,23 @@ jobs:
 
       - name: Export
         run: |
-          set -uo pipefail
+          # The runner starts this script with bash -e. The step goes on after
+          # an export that failed, to write its exit code into export.log,
+          # so -e is switched off.
+          set +e -uo pipefail
           git rev-parse HEAD | tee export-commit.txt
           # Every target of this workflow runs targets of the Makefile, as on a
           # desktop; print builds the interior once and the covers the book
           # has the input for.
           targets="${TARGET}"
           if [ "${TARGET}" = "print" ]; then
-            targets="print-interior"
-            if [ -f assets/covers/cover.png ]; then
-              targets="paperback"
-              # The question release-check asks in the Makefile, word for word:
-              # is hardcover_cover a key of config/metadata.yaml, read as YAML?
-              # A quoted key counts; a missing file or one that is no mapping
-              # does not. Both places have to choose the same targets.
-              if poetry run python -c "import sys, yaml; sys.exit('hardcover_cover' not in (yaml.safe_load(open('config/metadata.yaml', encoding='utf-8')) or {}))" 2>/dev/null; then
-                targets="paperback hardcover"
-              fi
+            # The Makefile names them (make print-targets) from the same
+            # definition release-check runs, so this workflow and the local
+            # gate cannot choose differently.
+            targets="$(make --no-print-directory print-targets)"
+            if [ -z "${targets}" ]; then
+              echo "make print-targets named no target" | tee export.log
+              exit 1
             fi
           fi
           echo "make ${targets}" | tee export.log
@@ -127,7 +127,10 @@ jobs:
       - name: Report the print PDF
         if: always() && env.TARGET == 'print'
         run: |
-          set -uo pipefail
+          # The runner starts this script with bash -e. The report goes on
+          # to the next PDF when a line of it finds nothing, so -e is
+          # switched off; the step fails only when there is no PDF.
+          set +e -uo pipefail
           status=0
           count=0
           while IFS= read -r -d '' pdf; do
@@ -143,7 +146,10 @@ jobs:
       - name: Validate every EPUB
         if: always()
         run: |
-          set -uo pipefail
+          # The runner starts this script with bash -e. The step goes on after
+          # an EPUB that failed, to validate every EPUB and to record each
+          # exit code, so -e is switched off; status carries the failure.
+          set +e -uo pipefail
           status=0
           count=0
           while IFS= read -r -d '' epub; do
