@@ -465,6 +465,9 @@ epubcheck: ## Validate every EPUB in output/ with EPUBCheck (build it first: mak
 # paperback cover when $(COVER_BACKGROUND) exists, the hardcover files when
 # config/metadata.yaml also has the key hardcover_cover (read as YAML, so a
 # quoted key counts; a missing, empty or unparsable file does not).
+# A check that cannot run is no answer: when $(POETRY) cannot run python
+# with PyYAML, the selection fails with a message instead of leaving the
+# hardcover out.
 # The selection stands here once: release-check runs this shell text, and
 # the Export workflow asks make print-targets, so the local gate and the
 # workflow cannot choose differently. It leaves its answer in $targets.
@@ -472,6 +475,10 @@ define _print_targets
 targets="print-interior"; \
 if [ -f "$(COVER_BACKGROUND)" ]; then \
 	targets="paperback"; \
+	if ! $(POETRY) run python -c "import yaml" >/dev/null 2>&1; then \
+		echo "print-targets: cannot tell whether this book has a hardcover: $(POETRY) run python could not import yaml (make install sets that up)" >&2; \
+		exit 2; \
+	fi; \
 	if $(POETRY) run python -c "import sys, yaml; sys.exit('hardcover_cover' not in (yaml.safe_load(open('config/metadata.yaml', encoding='utf-8')) or {}))" >/dev/null 2>&1; then targets="paperback hardcover"; fi; \
 fi
 endef
