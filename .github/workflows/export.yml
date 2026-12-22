@@ -108,7 +108,11 @@ jobs:
             targets="print-interior"
             if [ -f assets/covers/cover.png ]; then
               targets="paperback"
-              if grep -q "^hardcover_cover:" config/metadata.yaml 2>/dev/null; then
+              # The question release-check asks in the Makefile, word for word:
+              # is hardcover_cover a key of config/metadata.yaml, read as YAML?
+              # A quoted key counts; a missing file or one that is no mapping
+              # does not. Both places have to choose the same targets.
+              if poetry run python -c "import sys, yaml; sys.exit('hardcover_cover' not in (yaml.safe_load(open('config/metadata.yaml', encoding='utf-8')) or {}))" 2>/dev/null; then
                 targets="paperback hardcover"
               fi
             fi
