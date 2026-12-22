@@ -261,6 +261,65 @@ fix-bullets: ## Fix broken Markdown bullet points
 	@$(POETRY) run replace-md-bullet-points $(ARGS)
 
 # ----------------------------------------------------------------------
+# Checks and reviewed edits (manuscripta 0.14.0 and 0.15.0)
+# ----------------------------------------------------------------------
+# None of these is a step of release-check; each is run when its subject
+# changed. check-links fetches every outside link of the EPUBs in output/,
+# so it needs the network: a dead link (404, 410, a host name that does
+# not resolve) fails it, with ARGS="--strict" an unverified one too.
+# kdp-description reads config/book-description.html, the HTML that goes
+# into KDP's description field; kdp-description-fix converts that file in
+# place. check-translation compares the Markdown files below $(MANUSCRIPT)
+# with their original, which lies at a git ref (SOURCE_REF, for a book
+# whose editions are branches) or in a directory (SOURCE_DIR); what
+# differs on purpose goes into config/translation-check.yaml. apply-edits
+# applies a reviewed list of replacements (EDITS, a JSON file, its paths
+# from the repository root) and writes no file when one edit does not fit.
+
+.PHONY: check-links kdp-description kdp-description-fix check-translation \
+        apply-edits apply-edits-dry
+
+check-links: ## Fetch every outside link of the EPUBs in output/ (build first: make ebook)
+	@count=0; failed=0; \
+	while IFS= read -r epub; do \
+		count=$$((count + 1)); \
+		echo "== $$epub"; \
+		$(POETRY) run manuscripta-check-links $(ARGS) "$$epub" || failed=$$((failed + 1)); \
+	done < <(find output -name "*.epub" 2>/dev/null | sort); \
+	echo "EPUB files checked: $$count, failed: $$failed"; \
+	if [ "$$count" -eq 0 ]; then echo "check-links: no EPUB in output/; run 'make ebook' first" >&2; exit 1; fi; \
+	[ "$$failed" -eq 0 ]
+
+kdp-description: ## Check config/book-description.html against what KDP takes
+	@$(POETRY) run manuscripta-kdp-description --check $(ARGS)
+
+kdp-description-fix: ## Convert config/book-description.html in place to what KDP takes
+	@$(POETRY) run manuscripta-kdp-description --fix $(ARGS)
+
+check-translation: ## Compare the manuscript with its original: SOURCE_REF=<git ref> or SOURCE_DIR=<directory>
+	@if [ -z "$(SOURCE_REF)$(SOURCE_DIR)" ]; then \
+		echo "check-translation: name the original with SOURCE_REF=<git ref> or SOURCE_DIR=<directory>" >&2; \
+		exit 2; fi
+	@$(POETRY) run manuscripta-check-translation \
+		$(if $(SOURCE_REF),--source-ref "$(SOURCE_REF)") \
+		$(if $(SOURCE_DIR),--source-dir "$(SOURCE_DIR)") \
+		--root "$(MANUSCRIPT)" $(ARGS)
+
+define _require_edits
+	@if [ -z "$(EDITS)" ]; then \
+		echo "apply-edits: name the list with EDITS=<JSON file>" >&2; \
+		exit 2; fi
+endef
+
+apply-edits: ## Apply a reviewed list of replacements: EDITS=<JSON file>
+	$(call _require_edits)
+	@$(POETRY) run manuscripta-apply-edits "$(EDITS)" $(ARGS)
+
+apply-edits-dry: ## Report whether every edit of EDITS=<JSON file> fits, and write nothing
+	$(call _require_edits)
+	@$(POETRY) run manuscripta-apply-edits --check "$(EDITS)" $(ARGS)
+
+# ----------------------------------------------------------------------
 # Manuscript Tools (provided by manuscript-tools)
 # ----------------------------------------------------------------------
 
@@ -374,7 +433,8 @@ precommit: ## Run all pre-commit hooks
 # cover when $(COVER_BACKGROUND) exists, the hardcover files when
 # config/metadata.yaml also has hardcover_cover), and EPUBCheck on every
 # EPUB in output/. It stops at the first step that fails, and it refuses a
-# working tree with uncommitted changes, since its result stands for a
+# working tree with uncommitted changes, before the steps and after them
+# (an export can rewrite a tracked file), since its result stands for a
 # commit. See "Editions and Releases" in README.md.
 
 .PHONY: epubcheck release-check
@@ -409,11 +469,15 @@ release-check: ## Release gate for a commit: pre-commit on all files, e-book, pr
 	@targets="print-interior"; \
 	if [ -f "$(COVER_BACKGROUND)" ]; then \
 		targets="paperback"; \
-		if grep -q "^hardcover_cover:" config/metadata.yaml 2>/dev/null; then targets="paperback hardcover"; fi; \
+		if $(POETRY) run python -c "import sys, yaml; sys.exit('hardcover_cover' not in (yaml.safe_load(open('config/metadata.yaml', encoding='utf-8')) or {}))" 2>/dev/null; then targets="paperback hardcover"; fi; \
 	fi; \
 	commit="$$(git rev-parse HEAD)"; \
 	echo "release-check: commit $$commit" && \
 	echo "release-check: pre-commit on all files" && $(MAKE) --no-print-directory precommit && \
 	echo "release-check: make $$targets" && $(MAKE) --no-print-directory $$targets && \
 	echo "release-check: EPUBCheck" && $(MAKE) --no-print-directory epubcheck && \
+	if [ -n "$$(git status --porcelain)" ]; then \
+		echo "release-check: the steps changed the working tree; the result does not stand for commit $$commit" >&2; \
+		git status --short >&2; \
+		exit 1; fi && \
 	echo "release-check: passed for commit $$commit (pre-commit on all files, make $$targets, epubcheck)"

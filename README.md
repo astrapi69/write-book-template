@@ -194,8 +194,9 @@ A change that concerns several editions goes into each work branch by its own pu
    `assets/covers/cover.png` exists, the hardcover files when `config/metadata.yaml` also has
    `hardcover_cover`), and validates every EPUB in `output/` with
    [EPUBCheck](https://www.w3.org/publishing/epubcheck/), which has to be installed. It refuses a working tree
-   with uncommitted changes, since its result stands for a commit, and stops at the first step that fails.
-   `make epubcheck` runs the validation alone.
+   with uncommitted changes, before the steps and again after them (an export can rewrite a tracked file),
+   since its result stands for a commit, and stops at the first step that fails. `make epubcheck` runs the
+   validation alone.
 3. Cut a release branch from the work branch (`release/X.Y.Z`, or `release/X.Y.Z-de` for an edition) and open
    the release pull request from it into the release branch. Where the repository deletes the head branch of a
    merged pull request (its setting "Automatically delete head branches"), the work branch itself must not be
@@ -266,22 +267,26 @@ write-book-template/
 
 Run `make help` for a full list. Key targets:
 
-| Target                 | Description                                 |
-|------------------------|---------------------------------------------|
-| `make setup`           | Install dependencies and initialize project |
-| `make export`          | Export all formats with cover               |
-| `make pdf`             | Export PDF                                  |
-| `make ebook`           | Export EPUB                                 |
-| `make paperback`       | Interior PDF, margin check and cover (KDP)  |
-| `make hardcover`       | Same interior, hardcover cover (KDP)        |
-| `make ebook-cover`     | E-book cover with title from the background |
-| `make epubcheck`       | Validate every EPUB in output/ (EPUBCheck)  |
-| `make release-check`   | Release gate: hooks, exports, EPUBCheck     |
-| `make audiobook`       | Generate audiobook                          |
-| `make translate-en-de` | Translate English to German (DeepL)         |
-| `make ms-check`        | Run manuscript style checks                 |
-| `make ms-validate`     | Full manuscript validation pipeline         |
-| `make clean`           | Remove output and cache artifacts           |
+| Target                   | Description                                 |
+|--------------------------|---------------------------------------------|
+| `make setup`             | Install dependencies and initialize project |
+| `make export`            | Export all formats with cover               |
+| `make pdf`               | Export PDF                                  |
+| `make ebook`             | Export EPUB                                 |
+| `make paperback`         | Interior PDF, margin check and cover (KDP)  |
+| `make hardcover`         | Same interior, hardcover cover (KDP)        |
+| `make ebook-cover`       | E-book cover with title from the background |
+| `make epubcheck`         | Validate every EPUB in output/ (EPUBCheck)  |
+| `make release-check`     | Release gate: hooks, exports, EPUBCheck     |
+| `make check-links`       | Fetch every outside link of the EPUBs       |
+| `make kdp-description`   | Check the book description for KDP          |
+| `make check-translation` | Compare a translation with its original     |
+| `make apply-edits`       | Apply a reviewed list of replacements       |
+| `make audiobook`         | Generate audiobook                          |
+| `make translate-en-de`   | Translate English to German (DeepL)         |
+| `make ms-check`          | Run manuscript style checks                 |
+| `make ms-validate`       | Full manuscript validation pipeline         |
+| `make clean`             | Remove output and cache artifacts           |
 
 Full documentation: [Makefile Overview (Wiki)](https://github.com/astrapi69/write-book-template/wiki/Makefile-Overview)
 
