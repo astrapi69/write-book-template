@@ -394,8 +394,12 @@ ms-sanitize-dry: ## Manuscript: preview sanitization
 # the one fix-quotes runs (manuscripta), on the manuscript folder. The
 # converter of manuscript-tools knows German marks only and none of the
 # switches of that command.
-ms-quotes: ## Manuscript: fix quotation marks in the book's language (the command of fix-quotes)
-	@$(_quotes_command); $(POETRY) run "$$quotes" $(MANUSCRIPT)
+# ms-quotes passes --backup, as ms-sanitize does and as the converter of
+# manuscript-tools did by default: the command by itself writes <file>.bak
+# only for a file Git does not track, and Git cannot give back the
+# uncommitted text of a file it tracks.
+ms-quotes: ## Manuscript: fix quotation marks in the book's language, with backup (the command of fix-quotes)
+	@$(_quotes_command); $(POETRY) run "$$quotes" --backup $(MANUSCRIPT)
 
 ms-quotes-dry: ## Manuscript: preview quotation mark fixes
 	@$(_quotes_command); $(POETRY) run "$$quotes" --dry-run $(MANUSCRIPT)
@@ -420,7 +424,7 @@ ms-validate: ## Manuscript: full pipeline (sanitize + check + readability)
 ms-validate-fix: ## Manuscript: full pipeline with auto-fix (German books only: its quote phase writes German marks)
 	@$(_book_language); \
 	if [ "$$lang" != "de" ]; then \
-		echo "ms-validate-fix: the pipeline's quote phase writes German quotation marks and cannot be left out (manuscript-tools#24); this book's language is '$$lang'. Run its steps one by one: make ms-sanitize, make fix-quotes, make ms-format" >&2; \
+		echo "ms-validate-fix: the pipeline's quote phase writes German quotation marks and cannot be left out (manuscript-tools#24); this book's language is '$$lang'. Run its steps one by one: make ms-sanitize, make ms-quotes, make ms-format" >&2; \
 		exit 2; \
 	fi; \
 	$(POETRY) run ms-validate $(MANUSCRIPT) --fix
