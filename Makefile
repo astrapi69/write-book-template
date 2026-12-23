@@ -243,13 +243,64 @@ translate-lms-en-fr: ## Translate English -> French (LMStudio)
 # Markdown Cleanup (manuscripta tools)
 # ----------------------------------------------------------------------
 
-.PHONY: fix-quotes fix-quotes-dry unbold-headers replace-emojis fix-bullets
+.PHONY: quotes-command fix-quotes fix-quotes-dry unbold-headers replace-emojis fix-bullets
 
-fix-quotes: ## Fix German quotation marks in manuscript
-	@$(POETRY) run fix-german-quotes $(ARGS)
+# The book's language: the key language of config/metadata.yaml, else its
+# key lang, as the export reads them, cut to the part before the first
+# hyphen or underscore and in lower case (de-DE is de).
+# BOOK_LANGUAGE=<code> stands in for the file.
+# No answer is no German: a missing file, a file that is no YAML, a file
+# without a language, or a $(POETRY) that cannot run python with PyYAML
+# stops the target with a message. It leaves its answer in $lang.
+define _book_language
+lang="$(BOOK_LANGUAGE)"; \
+if [ -z "$$lang" ]; then \
+	if [ ! -f config/metadata.yaml ]; then \
+		echo "$@: config/metadata.yaml is missing, so the book's language is unknown (BOOK_LANGUAGE=<code> names it)" >&2; \
+		exit 2; \
+	fi; \
+	if ! $(POETRY) run python -c "import yaml" >/dev/null 2>&1; then \
+		echo "$@: cannot read the book's language: $(POETRY) run python could not import yaml (make install sets that up; BOOK_LANGUAGE=<code> names the language)" >&2; \
+		exit 2; \
+	fi; \
+	if ! lang="$$($(POETRY) run python -c "import yaml; data = yaml.safe_load(open('config/metadata.yaml', encoding='utf-8')); data = data if isinstance(data, dict) else {}; print(data.get('language') or data.get('lang') or '')" 2>/dev/null)"; then \
+		echo "$@: config/metadata.yaml cannot be read as YAML, so the book's language is unknown (BOOK_LANGUAGE=<code> names it)" >&2; \
+		exit 2; \
+	fi; \
+fi; \
+lang="$$(printf '%s' "$$lang" | tr '[:upper:]' '[:lower:]')"; \
+lang="$${lang%%[-_]*}"; \
+if [ -z "$$lang" ]; then \
+	echo "$@: config/metadata.yaml names no language (keys language, lang); BOOK_LANGUAGE=<code> names it" >&2; \
+	exit 2; \
+fi
+endef
 
-fix-quotes-dry: ## Preview German quotation mark fixes
-	@$(POETRY) run fix-german-quotes --dry-run $(ARGS)
+# The quote command of the book's language. manuscripta has one for de, en,
+# fr and es; a book in any other language stops with a message, since the
+# command of another language would convert its quotation marks.
+# The selection stands here once: fix-quotes, ms-quotes and their previews
+# run this shell text, so the Makefile has one converter. It leaves its
+# answer in $quotes.
+define _quotes_command
+$(_book_language); \
+case "$$lang" in \
+	de) quotes="fix-german-quotes" ;; \
+	en) quotes="fix-english-quotes" ;; \
+	fr) quotes="fix-french-quotes" ;; \
+	es) quotes="fix-spanish-quotes" ;; \
+	*) echo "$@: no quote command for the language '$$lang'; manuscripta has one for de, en, fr and es" >&2; exit 2 ;; \
+esac
+endef
+
+quotes-command: ## Name the quote command of the book's language (BOOK_LANGUAGE=<code> stands in for config/metadata.yaml)
+	@$(_quotes_command); echo "$$quotes"
+
+fix-quotes: ## Fix quotation marks in the book's language (ARGS=<paths>)
+	@$(_quotes_command); $(POETRY) run "$$quotes" $(ARGS)
+
+fix-quotes-dry: ## Preview the quotation mark fixes (ARGS=<paths>)
+	@$(_quotes_command); $(POETRY) run "$$quotes" --dry-run $(ARGS)
 
 unbold-headers: ## Remove bold markers from Markdown headers
 	@$(POETRY) run unbold-md-headers $(ARGS)
@@ -339,11 +390,19 @@ ms-sanitize: ## Manuscript: sanitize with backup
 ms-sanitize-dry: ## Manuscript: preview sanitization
 	@$(POETRY) run ms-sanitize $(MANUSCRIPT) --dry-run
 
-ms-quotes: ## Manuscript: fix German quotation marks
-	@$(POETRY) run ms-quotes $(MANUSCRIPT)
+# ms-quotes and its preview run the quote command of the book's language,
+# the one fix-quotes runs (manuscripta), on the manuscript folder. The
+# converter of manuscript-tools knows German marks only and none of the
+# switches of that command.
+# ms-quotes passes --backup, as ms-sanitize does and as the converter of
+# manuscript-tools did by default: the command by itself writes <file>.bak
+# only for a file Git does not track, and Git cannot give back the
+# uncommitted text of a file it tracks.
+ms-quotes: ## Manuscript: fix quotation marks in the book's language, with backup (the command of fix-quotes)
+	@$(_quotes_command); $(POETRY) run "$$quotes" --backup $(MANUSCRIPT)
 
 ms-quotes-dry: ## Manuscript: preview quotation mark fixes
-	@$(POETRY) run ms-quotes $(MANUSCRIPT) --dry-run
+	@$(_quotes_command); $(POETRY) run "$$quotes" --dry-run $(MANUSCRIPT)
 
 ms-format: ## Manuscript: fix broken bold/italic formatting
 	@$(POETRY) run ms-format $(MANUSCRIPT)
@@ -357,8 +416,18 @@ ms-metrics: ## Manuscript: word counts and readability
 ms-validate: ## Manuscript: full pipeline (sanitize + check + readability)
 	@$(POETRY) run ms-validate $(MANUSCRIPT)
 
-ms-validate-fix: ## Manuscript: full pipeline with auto-fix
-	@$(POETRY) run ms-validate $(MANUSCRIPT) --fix
+# The second phase of ms-validate converts quotation marks with the German
+# converter of manuscript-tools, and --fix lets it write; the pipeline has
+# no option to leave the phase out (manuscript-tools#24). So the target
+# runs for a German book only and stops for any other language before a
+# file is written.
+ms-validate-fix: ## Manuscript: full pipeline with auto-fix (German books only: its quote phase writes German marks)
+	@$(_book_language); \
+	if [ "$$lang" != "de" ]; then \
+		echo "ms-validate-fix: the pipeline's quote phase writes German quotation marks and cannot be left out (manuscript-tools#24); this book's language is '$$lang'. Run its steps one by one: make ms-sanitize, make ms-quotes, make ms-format" >&2; \
+		exit 2; \
+	fi; \
+	$(POETRY) run ms-validate $(MANUSCRIPT) --fix
 
 # ----------------------------------------------------------------------
 # Project Releases
